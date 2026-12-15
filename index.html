@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <link rel="manifest" href="manifest.json">
+  <title>Event Gate Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #111; color: #fff; margin: 0; padding: 16px; }
+    #reader { width: 100%; max-width: 400px; margin: 12px auto; border-radius: 12px; overflow: hidden; }
+    #result { margin: 16px auto; padding: 18px; max-width: 400px; border-radius: 12px; font-size: 20px; font-weight: bold; display: none; }
+    .ok { background: #16a34a; color: #fff; }
+    .fail { background: #dc2626; color: #fff; }
+    .manual { margin-top: 16px; }
+    input { padding: 12px; font-size: 16px; border-radius: 8px; border: none; width: 180px; text-transform: uppercase; }
+    button { padding: 12px 18px; font-size: 16px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; }
+    #startCamBtn { background: #059669; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h2>🎟️ Gate QR Scanner</h2>
+  <button id="startCamBtn" onclick="startCamera()">📷 Start Camera</button>
+  <div id="reader"></div>
+  <div id="result"></div>
+
+  <div class="manual">
+    <input id="manualCode" placeholder="e.g. R2040-1234" />
+    <button onclick="checkManual()">Verify</button>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzYynUNZrHtmts0oxPb-ZTnlLJssjEMw6PuKHynNjrUMmIdJNmdmENF1vN-VIqgXHw/exec';
+    let isProcessing = false;
+    let scanner = null;
+
+    function showResult(res) {
+      const box = document.getElementById('result');
+      box.style.display = 'block';
+      box.className = res.valid ? 'ok' : 'fail';
+      box.innerHTML = res.message;
+      setTimeout(() => { isProcessing = false; }, 2500);
+    }
+
+    function verifyCode(code) {
+      if (isProcessing || !code) return;
+      isProcessing = true;
+      const box = document.getElementById('result');
+      box.style.display = 'block';
+      box.className = '';
+      box.style.background = '#333';
+      box.innerHTML = 'Checking...';
+
+      fetch(SCRIPT_URL + '?code=' + encodeURIComponent(code), {
+        method: 'GET',
+        redirect: 'follow'
+      })
+        .then(r => r.json())
+        .then(showResult)
+        .catch(err => showResult({ valid: false, message: 'Network error: ' + err.message }));
+    }
+
+    function checkManual() {
+      verifyCode(document.getElementById('manualCode').value);
+    }
+
+    function startCamera() {
+      const readerEl = document.getElementById('reader');
+      if (!scanner) scanner = new Html5Qrcode("reader");
+
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (decodedText) => verifyCode(decodedText)
+      ).then(() => {
+        document.getElementById('startCamBtn').style.display = 'none';
+      }).catch(err => {
+        readerEl.innerHTML = "<p>Camera error: " + err + "</p>";
+      });
+    }
+  </script>
+</body>
+</html>
