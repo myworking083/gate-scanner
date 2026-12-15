@@ -51,13 +51,23 @@
       box.style.background = '#333';
       box.innerHTML = 'Checking...';
 
-      fetch(SCRIPT_URL + '?code=' + encodeURIComponent(code), {
-        method: 'GET',
-        redirect: 'follow'
-      })
-        .then(r => r.json())
-        .then(showResult)
-        .catch(err => showResult({ valid: false, message: 'Network error: ' + err.message }));
+      const cbName = 'handleScanResult_' + Date.now();
+      const scriptTag = document.createElement('script');
+
+      window[cbName] = function(res) {
+        showResult(res);
+        delete window[cbName];
+        scriptTag.remove();
+      };
+
+      scriptTag.src = SCRIPT_URL + '?code=' + encodeURIComponent(code.trim()) + '&callback=' + cbName;
+      scriptTag.onerror = function() {
+        showResult({ valid: false, message: 'Connection failed. Check deployment access.' });
+        delete window[cbName];
+        scriptTag.remove();
+      };
+
+      document.body.appendChild(scriptTag);
     }
 
     function checkManual() {
